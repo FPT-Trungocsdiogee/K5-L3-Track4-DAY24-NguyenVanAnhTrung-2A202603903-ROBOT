@@ -4,9 +4,10 @@
 - MSSV: 2A202603903
 - Phiên bản Python: 3.15.2
 - Commit chạy TN A: `3eb4646`, kèm thay đổi `solution.py` chưa commit (`solution_sha = db9776beabd1`)
+- Commit chạy TN B: `a40292a` (`solution_sha = db9776beabd1`)
 - Commit trước reveal: chưa có (chưa chạy TN C và `diagnose`)
 - Tổng hợp verifier: chưa chạy `verify.py` (cần hoàn tất đến bước reveal)
-- Dữ liệu: [results.json](../../src/robot/results.json), [A.csv](../../src/robot/results/A.csv), [runs.csv](../../src/robot/results/runs.csv)
+- Dữ liệu: [results.json](../../src/robot/results.json), [A.csv](../../src/robot/results/A.csv), [B.csv](../../src/robot/results/B.csv), [runs.csv](../../src/robot/results/runs.csv)
 
 ## A · Offset thời gian
 
@@ -102,7 +103,106 @@ Với các giả định này, thành phần do quay lớn gấp 2,4 lần thàn
 
 ## B · Quỹ đạo và quyết định
 
-Chưa chạy. Chưa có dự đoán B và `results/B.csv`.
+### Dự đoán
+
+Ghi lúc 12:21:22 ngày 10/12/2026 (UTC+7), trước lần chạy lúc 12:22:51, `prediction_sha = b10f6f315b23`. Nguyên văn:
+
+> Ở horizon 2, FDE thấp nhất thuộc về ctrv cho người đi kiểu cv, 2m cho ctrv, 0.5m cho walk_stop và 0.75m cho random_walk, vì người có thể thay đổi pose. sigma_a được chọn là 1. Luật predictive dừng sót nhiều và dừng thừa ít hơn worst_case. Độ phủ của nhóm cv_wrong thấp hơn 99.87% vì pose thay đổi liên tục
+
+### Chọn `sigma_a` trên tuning
+
+Tiêu chí: FDE trung bình của mô hình CV thấp nhất trên tuning (trung bình qua các kiểu người và horizon). Mỗi hàng là trung bình 4 seed.
+
+| `sigma_a` | FDE CV (m) | HOTA | IDF1 | MOTA | MOTP (m) | IDSW |
+|---:|---:|---:|---:|---:|---:|---:|
+| 0,5 | 1,786 | 0,169 | 0,126 | 0,556 | 0,127 | 63,8 |
+| 1,0 | 1,688 | 0,429 | 0,438 | 0,770 | 0,099 | 21,5 |
+| **2,0** | **1,640** | 0,546 | 0,596 | 0,839 | 0,089 | 10,0 |
+| 4,0 | 1,700 | 0,549 | 0,607 | 0,842 | 0,092 | 9,3 |
+
+`sigma_a = 2,0` được chọn. Giá trị 4,0 có HOTA, IDF1 nhỉnh hơn một chút nhưng FDE cao hơn.
+
+Kết quả eval (4 dòng): FDE CV 1,624 m (1,547–1,689), HOTA 0,514 (thấp nhất 0,480), IDF1 0,604 (thấp nhất 0,487), MOTA 0,835. Đối chiếu tay với ngưỡng verifier, FDE ≤ 2,248 m, HOTA ≥ 0,204 và IDF1 ≥ 0,207 đều đạt.
+
+### Mô hình × horizon × kiểu chuyển động (eval)
+
+Mỗi ô là **ADE (m) / FDE (m) / miss**, với miss là tỷ lệ FDE > 0,5 m. Giá trị là trung bình 4 seed, có trọng số theo số mẫu `n`. FDE thấp nhất mỗi hàng được in đậm.
+
+| Kiểu người | Horizon | n | CV | CTRV | Đứng yên |
+|---|---:|---:|---|---|---|
+| cv | 1 s | 338 | 0,25 / **0,42** / 26 % | 0,26 / 0,45 / 33 % | 0,66 / 1,17 / 100 % |
+| cv | 2 s | 338 | 0,47 / **0,97** / 64 % | 0,53 / 1,12 / 79 % | 1,21 / 2,24 / 100 % |
+| cv | 3 s | 338 | 0,77 / **1,73** / 83 % | 0,88 / 1,98 / 92 % | 1,74 / 3,24 / 100 % |
+| ctrv | 1 s | 442 | 0,33 / 0,65 / 76 % | 0,21 / **0,32** / 14 % | 0,76 / 1,34 / 100 % |
+| ctrv | 2 s | 442 | 0,83 / 1,99 / 100 % | 0,34 / **0,57** / 49 % | 1,37 / 2,50 / 100 % |
+| ctrv | 3 s | 442 | 1,55 / 3,88 / 100 % | 0,46 / **0,78** / 68 % | 1,92 / 3,40 / 100 % |
+| walk_stop | 1 s | 336 | 0,28 / **0,48** / 38 % | 0,31 / 0,56 / 48 % | 0,47 / 0,79 / 65 % |
+| walk_stop | 2 s | 336 | 0,55 / **1,14** / 79 % | 0,64 / 1,36 / 89 % | 0,82 / 1,47 / 76 % |
+| walk_stop | 3 s | 336 | 0,90 / **1,98** / 93 % | 1,04 / 2,24 / 96 % | 1,15 / 2,10 / 88 % |
+| random_walk | 1 s | 418 | 0,41 / **0,79** / 72 % | 0,41 / 0,80 / 71 % | 0,68 / 1,17 / 100 % |
+| random_walk | 2 s | 418 | 0,92 / 2,00 / 92 % | 0,92 / **1,98** / 92 % | 1,18 / 2,06 / 100 % |
+| random_walk | 3 s | 418 | 1,53 / 3,39 / 97 % | 1,50 / 3,21 / 96 % | 1,59 / **2,66** / 100 % |
+
+### Nhận định về CV
+
+- **Người đi đều và đi–dừng:** CV có FDE thấp nhất ở cả ba horizon. CTRV kém hơn, khả năng do tốc độ quay ước lượng từ lịch sử nhiễu làm cong dự đoán của người đi thẳng.
+- **Người quay đều:** CTRV tốt hơn hẳn. Ở 3 s, FDE của CV là 3,88 m, gấp khoảng 5 lần CTRV (0,78 m), vì CV ngoại suy theo tiếp tuyến trong khi quỹ đạo tiếp tục cong. Ở horizon này CV còn kém cả mô hình đứng yên (3,40 m).
+- **Người đi ngẫu nhiên:** CV và CTRV gần như nhau. Ở 3 s, mô hình đứng yên có FDE thấp nhất (2,66 m) nhưng ADE và miss vẫn kém hơn, vì hướng đi trong quá khứ ít giúp đoán điểm cuối.
+- **Horizon:** sai số của mọi mô hình tăng theo horizon. Miss ở 3 s rất cao, trừ CTRV với người quay đều (68 %).
+
+### So với bài đọc về người đi bộ
+
+[Schöller và cộng sự](https://arxiv.org/abs/1903.07933) thử trên ETH/UCY, quan sát 3,2 s và dự đoán 4,8 s. Mô hình vận tốc không đổi, không lấy mẫu, đạt ADE/FDE trung bình 0,39/0,83 m và tốt hơn các mạng nơ-ron trong bảng khi so không lấy mẫu. Bài cũng nêu CV không đoán được cú rẽ gắt.
+
+| Điểm so sánh | Bài đọc | Kết quả TN B |
+|---|---|---|
+| CV là baseline mạnh | Có, trên dữ liệu người thật | Chỉ đúng một phần: tốt nhất với `cv` và `walk_stop`, ngang CTRV với `random_walk` |
+| Chuyển động rẽ | CV yếu khi rẽ gắt | Cùng chiều: CV yếu rõ rệt với người quay đều |
+| Mô hình đối chứng | Mạng nơ-ron, hồi quy tuyến tính, gia tốc không đổi | Chỉ CTRV và đứng yên |
+
+Không so trực tiếp được số mét: dữ liệu, horizon và đầu vào khác nhau (CV ở đây lấy trạng thái từ tracker trên detection LiDAR mô phỏng, còn bài đọc dùng hai vị trí cuối). World này cũng có một người quay đều liên tục, là trường hợp bất lợi cho CV. Kết quả không bác bỏ và cũng không kiểm chứng kết luận của bài trên dữ liệu thật.
+
+### Hai luật dừng × hai mức C (eval, gộp 4 seed)
+
+Nguy hiểm thật: khoảng cách người–robot dưới 0,5 m trong 2 s tới. Mẫu thiếu track được tính là **dừng** (bảo thủ) và vẫn nằm trong mẫu số.
+
+| C (m) | Luật | Ngưỡng Sₚ (m) | Dừng sót / nguy hiểm | Dừng thừa / không nguy hiểm | Thiếu track / n |
+|---:|---|---|---|---|---|
+| 0,1 | worst_case | 1,59 | 15/58 (25,9 %) | 359/1734 (20,7 %) | 258/1792 |
+| 0,1 | predictive | thay đổi theo track | 15/58 (25,9 %) | 325/1734 (18,7 %) | 258/1792 |
+| 1,2 | worst_case | 2,69 | 6/58 (10,3 %) | 553/1734 (31,9 %) | 258/1792 |
+| 1,2 | predictive | thay đổi theo track | 6/58 (10,3 %) | 499/1734 (28,8 %) | 258/1792 |
+
+**Phân tích rủi ro:**
+
+- `predictive` giảm 34 lần dừng thừa ở C = 0,1 m và 54 lần ở C = 1,2 m (khoảng 10 %). Tổng số dừng sót không đổi.
+- Tổng bằng nhau không có nghĩa là an toàn như nhau. Ở C = 1,2 m, seed `8311811363147122791` có `predictive` sót 2 so với 1 của `worst_case`, còn seed `16211232301647184551` thì ngược lại (2 so với 3).
+- Tăng C từ 0,1 lên 1,2 m giảm dừng sót từ 15 xuống 6, đổi lại dừng thừa tăng khoảng 54 %. Tác động này lớn hơn nhiều so với việc đổi luật.
+- Cả bốn cấu hình đều còn dừng sót, nên không cấu hình nào đủ để coi là an toàn.
+- Mẫu thiếu track chiếm 14,4 %. Vì luôn dừng, chúng không gây dừng sót nhưng đóng góp ít nhất 200 lần dừng thừa (258 mẫu trừ tối đa 58 mẫu nguy hiểm). Con số dừng sót/thừa phụ thuộc mạnh vào chính sách này.
+- `worst_case` dễ giải thích và không dựa vào mô hình chuyển động. `predictive` ít can thiệp hơn nhưng phụ thuộc vào dự đoán CV và hiệp phương sai của tracker. Khi lấy ít lần can thiệp hơn, cần kiểm chứng thêm rằng phần dừng bị bỏ không rơi vào tình huống nguy hiểm.
+
+### Độ phủ một phía 3σ (τ = 0,65 s, chỉ mẫu có track)
+
+| Nhóm | n | Độ phủ | Chênh so với 99,87 % |
+|---|---:|---:|---:|
+| `cv_right` (người đi đều) | 338 | 98,52 % | −1,35 điểm % |
+| `cv_wrong` (ba kiểu còn lại) | 1196 | 97,83 % | −2,04 điểm % |
+
+Cả hai nhóm đều thấp hơn 99,87 %, tức tỷ lệ vượt chặn lớn hơn lý thuyết Gauss (khoảng 1,5 % và 2,2 % so với 0,13 %). Vì nhóm đi đều cũng thiếu, nguyên nhân không chỉ là sai mô hình chuyển động. Khả năng là hiệp phương sai của tracker lạc quan hoặc sai số không theo phân bố Gauss, nhưng TN B không tách được hai nguyên nhân này.
+
+### Đối chiếu dự đoán
+
+| Nội dung dự đoán (horizon 2 s) | Kết quả eval | Nhận xét |
+|---|---|---|
+| Người `cv`: CTRV có FDE thấp nhất | CV 0,97 m, CTRV 1,12 m | Sai |
+| Người `ctrv`: FDE khoảng 2 m | Thấp nhất là CTRV, 0,57 m (CV là 1,99 m) | Sai nếu hiểu là FDE tốt nhất |
+| `walk_stop`: khoảng 0,5 m | Thấp nhất là CV, 1,14 m | Sai, thực tế gấp hơn 2 lần |
+| `random_walk`: khoảng 0,75 m | Thấp nhất là CTRV, 1,98 m | Sai, thực tế gấp hơn 2,5 lần |
+| `sigma_a` được chọn là 1 | 2,0 | Sai |
+| `predictive` dừng sót nhiều hơn | Tổng bằng nhau (15 và 6) | Không đúng ở mức tổng |
+| `predictive` dừng thừa ít hơn | 325 so với 359; 499 so với 553 | Đúng |
+| `cv_wrong` phủ dưới 99,87 % | 97,83 % | Đúng, nhưng `cv_right` cũng dưới |
 
 ## C · Chẩn đoán
 
@@ -117,6 +217,9 @@ Chưa chạy. Chưa có dự đoán C, `results/C.csv`, chẩn đoán trước r
 - `lidar_jump` cộng thêm 150 ms từ giữa lượt, trong khi `compensated` dùng một offset duy nhất cho cả lượt.
 - ATE, NIS, NEES tổng hợp trên cả lượt, không tách đoạn thẳng và đoạn quay.
 - Mức NEES trong dải thấp nhất trên eval là 0,488, tức có lượt mà hiệp phương sai kém nhất quán dù ATE đạt.
+- TN B chỉ chấm dự đoán trên track ghép được trong 0,5 m, lấy mẫu mỗi 5 scan, nên bỏ qua các trường hợp khó nhất. Tập mẫu cũng đổi theo `sigma_a`, ảnh hưởng đến tiêu chí chọn theo FDE.
+- Số mẫu nguy hiểm trên eval chỉ là 58 và các mẫu liên tiếp tương quan với nhau, nên chênh lệch vài lần dừng sót chưa đủ để kết luận.
+- Hai luật dừng là bản rút gọn để học, không phải chứng nhận an toàn.
 
 ### Tái lập
 
@@ -124,11 +227,12 @@ Chạy từ `src/robot/`:
 
 ```powershell
 python run_all.py A --mssv 2A202603903
+python run_all.py B --mssv 2A202603903
 python verify.py --mssv 2A202603903 --rerun   # sau reveal
 ```
 
-- Dự đoán A không ghi lại được sau khi đã có kết quả.
-- Nhật ký: `predict A` ok, `A` ok (lần 1).
+- Dự đoán A, B không ghi lại được sau khi đã có kết quả.
+- Nhật ký: `predict A`, `A`, `predict B`, `B` đều ok (A và B lần 1).
 - Kiểm thử `python -m pytest -q tests`: 56 passed, 1 skipped.
 - Verifier: chưa chạy.
 - Bonus: chưa ghi nhận bằng chứng.
