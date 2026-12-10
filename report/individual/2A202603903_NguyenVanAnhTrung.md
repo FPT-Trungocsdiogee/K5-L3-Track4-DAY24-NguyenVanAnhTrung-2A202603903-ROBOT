@@ -5,9 +5,10 @@
 - Phiên bản Python: 3.15.2
 - Commit chạy TN A: `3eb4646`, kèm thay đổi `solution.py` chưa commit (`solution_sha = db9776beabd1`)
 - Commit chạy TN B: `a40292a` (`solution_sha = db9776beabd1`)
-- Commit trước reveal: chưa có (chưa chạy TN C và `diagnose`)
+- Commit chạy TN C: `33a9e2d`, kèm thay đổi `solution.py` chưa commit (`solution_sha = c31c5f99dee5`)
+- Commit trước reveal: chưa có (chưa chạy `diagnose`)
 - Tổng hợp verifier: chưa chạy `verify.py` (cần hoàn tất đến bước reveal)
-- Dữ liệu: [results.json](../../src/robot/results.json), [A.csv](../../src/robot/results/A.csv), [B.csv](../../src/robot/results/B.csv), [runs.csv](../../src/robot/results/runs.csv)
+- Dữ liệu: [results.json](../../src/robot/results.json), [A.csv](../../src/robot/results/A.csv), [B.csv](../../src/robot/results/B.csv), [C.csv](../../src/robot/results/C.csv), [runs.csv](../../src/robot/results/runs.csv)
 
 ## A · Offset thời gian
 
@@ -206,7 +207,68 @@ Cả hai nhóm đều thấp hơn 99,87 %, tức tỷ lệ vượt chặn lớn 
 
 ## C · Chẩn đoán
 
-Chưa chạy. Chưa có dự đoán C, `results/C.csv`, chẩn đoán trước reveal và kết quả reveal.
+### Dự đoán
+
+Ghi lúc 12:38:03 ngày 10/12/2026 (UTC+7), trước lần chạy lúc 12:38:16, `prediction_sha = df9add12a01d`. Nguyên văn:
+
+> Lỗi gyro_drift được phát hiện sớm nhất vì điểm yếu của IMU là dễ trôi, lỗi wheel_slip được phát hiện muộn nhất vì sai số do lỗi này thường nhỏ nhất. CUSUM có độ trễ thấp hơn với lỗi tăng dần và báo giả cao hơn. Tăng h từ 4 đến 5 làm giảm độ trễ nhưng tăng báo giả. Trên tuning, cấu hình có loss thấp nhất là cusum với h = 5
+
+### Phương pháp và điều kiện
+
+- Tín hiệu đầu vào: NIS beacon, residual bánh xe, residual gyro và residual thời gian. Mức nền lấy bằng median/MAD trong 10 s đầu.
+- **NIS cửa sổ** (`window`): báo khi NIS trung bình 20 mẫu vượt `h`, rồi gán lỗi theo kênh residual lệch lớn nhất.
+- **CUSUM**: tích lũy từng kênh residual với độ bù ν = 1,0; báo khi tổng vượt `h` và residual chuẩn hóa từ 3 trở lên.
+- Lỗi trên tuning bắt đầu ở 25 s, mỗi lượt khoảng 60 s. `h` của hai phương pháp có thang đo khác nhau (NIS trung bình so với tổng tích lũy).
+- `delay`: thời gian từ lúc lỗi bắt đầu đến báo động đúng loại (s). Không phát hiện được thì tính đến hết lượt và đánh dấu `delay_censored`.
+- `loss = delay + 30·(chẩn đoán sai) + 10·(số lần báo giả)`.
+
+### So sánh trên tuning
+
+| Cấu hình | Trễ TB, 3 lượt có lỗi (s) | Không phát hiện (`delay_censored`) | Báo giả TB (lần/phút) | Chẩn đoán đúng | loss TB |
+|---|---:|---:|---:|---:|---:|
+| **window, h = 4** | 35,00 | 3/3 | 0,00 | 1/4 | **48,75** |
+| window, h = 5 | 35,00 | 3/3 | 0,00 | 1/4 | 48,75 |
+| cusum, h = 4 | 0,99 | 0/3 | 17,45 | 0/4 | 128,24 |
+| cusum, h = 5 | 0,99 | 0/3 | 16,25 | 0/4 | 123,24 |
+
+Chi tiết từng lượt (chẩn đoán @ thời điểm báo đầu tiên):
+
+| Lỗi thật | window h=4 | window h=5 | cusum h=4 | cusum h=5 |
+|---|---|---|---|---|
+| Không lỗi | none | none | wheel_slip @ 10,8 s | wheel_slip @ 10,8 s |
+| wheel_slip | none | none | wheel_slip @ 12,4 s | gyro_drift @ 12,5 s |
+| gyro_drift | none | none | gyro_drift @ 13,7 s | gyro_drift @ 13,7 s |
+| lidar_jump | gyro_drift @ 29,5 s | none | wheel_slip @ 10,4 s | wheel_slip @ 13,2 s |
+
+Cấu hình chốt: **`window`, `h = 4`**. Hai mức `h` của `window` bằng nhau về loss, nên `h = 4` được chọn theo thứ tự cấu hình, không phải vì tốt hơn.
+
+### Nhận xét
+
+- **Cả hai phương pháp đều yếu trên tuning.** `window` chỉ đúng lượt không lỗi. `cusum` không đúng lượt nào.
+- **Độ trễ thấp của CUSUM không đáng tin.** Báo động đầu tiên ở cả bốn lượt xảy ra lúc 10–14 s, trước khi lỗi bắt đầu (25 s). CUSUM báo bật/tắt nhiều lần, nên dễ có một lần rơi ngay sau 25 s và được tính là phát hiện (trễ 0,11–2,70 s).
+- **Khả năng gây báo giả của CUSUM:** báo động xuất hiện ngay sau cửa sổ nền 10 s. Residual bánh xe tính trên các đoạn 1 s chồng nhau nên tương quan theo thời gian, trái với giả định mẫu độc lập. Mức nền ước lượng từ 10 s đầu cũng có thể quá hẹp. TN C chưa tách riêng được hai nguyên nhân.
+- **`window` bỏ sót:** NIS bình thường khoảng 2 (xem TN A), nên trung bình 20 mẫu hiếm khi vượt 4. Khả năng EKF được beacon hiệu chỉnh liên tục nên trôi chậm không làm NIS tăng đủ.
+- **Chọn theo loss ưu tiên im lặng:** `window` thắng chủ yếu vì không báo giả, không phải vì phát hiện được lỗi.
+
+### Đối chiếu dự đoán (tuning)
+
+| Nội dung dự đoán | Kết quả | Nhận xét |
+|---|---|---|
+| `gyro_drift` phát hiện sớm nhất, `wheel_slip` muộn nhất | CUSUM h=4: wheel 0,11 s, lidar 0,15 s, gyro 2,70 s. `window`: không phát hiện lỗi nào | Không được dữ liệu ủng hộ; gyro lại chậm nhất ở CUSUM |
+| CUSUM trễ thấp hơn và báo giả cao hơn | 0,99 so với 35,00 s; 16–17 so với 0 lần/phút | Đúng về con số, nhưng độ trễ bị ảnh hưởng bởi báo giả |
+| Tăng `h` từ 4 lên 5 giảm trễ, tăng báo giả | Trễ không đổi; CUSUM báo giả giảm 17,45 → 16,25 | Sai. Tăng ngưỡng làm khó báo hơn |
+| loss thấp nhất là `cusum`, h = 5 | `window`, h = 4 (48,75 so với 123,24) | Sai |
+
+### Chẩn đoán eval trước reveal (`window`, h = 4)
+
+| Seed eval | Chẩn đoán | Thời điểm báo (s) | Lỗi thật | Đúng / trễ |
+|---|---|---:|---|---|
+| `15221784182121246935` | wheel_slip | 44,12 | chờ reveal | chờ reveal |
+| `8311811363147122791` | wheel_slip | 42,73 | chờ reveal | chờ reveal |
+| `16211232301647184551` | none | – | chờ reveal | chờ reveal |
+| `4099939764483659370` | none | – | chờ reveal | chờ reveal |
+
+Commit chẩn đoán trước reveal: chưa có.
 
 ## Giới hạn và tái lập
 
@@ -220,19 +282,29 @@ Chưa chạy. Chưa có dự đoán C, `results/C.csv`, chẩn đoán trước r
 - TN B chỉ chấm dự đoán trên track ghép được trong 0,5 m, lấy mẫu mỗi 5 scan, nên bỏ qua các trường hợp khó nhất. Tập mẫu cũng đổi theo `sigma_a`, ảnh hưởng đến tiêu chí chọn theo FDE.
 - Số mẫu nguy hiểm trên eval chỉ là 58 và các mẫu liên tiếp tương quan với nhau, nên chênh lệch vài lần dừng sót chưa đủ để kết luận.
 - Hai luật dừng là bản rút gọn để học, không phải chứng nhận an toàn.
+- TN C chỉ có một lượt tuning cho mỗi dạng lỗi và hai mức `h`. Bộ phát hiện hiện tại chưa dùng được: `window` bỏ sót, `cusum` báo giả liên tục.
+- Lỗi mô phỏng được nén thời gian (một lượt khoảng 60 s), nên độ trễ không suy ra được cho hệ thật.
 
 ### Tái lập
 
 Chạy từ `src/robot/`:
 
 ```powershell
-python run_all.py A --mssv 2A202603903
-python run_all.py B --mssv 2A202603903
-python verify.py --mssv 2A202603903 --rerun   # sau reveal
+python run_all.py all --mssv 2A202603903      # chạy lại A–C và diagnose
+git add robot_lab/solution.py results.json results/
+git commit -m "docs: record diagnosis before reveal"
+python run_all.py reveal --mssv 2A202603903
+python verify.py --mssv 2A202603903 --rerun
 ```
 
-- Dự đoán A, B không ghi lại được sau khi đã có kết quả.
-- Nhật ký: `predict A`, `A`, `predict B`, `B` đều ok (A và B lần 1).
+- Dự đoán A, B, C không ghi lại được sau khi đã có kết quả.
+- Nhật ký: `predict` và lần chạy của A, B, C đều ok (lần 1).
+- TN A, B được chạy với `solution_sha = db9776beabd1`, TN C với `c31c5f99dee5`, nên cần `run_all.py all` để cả ba khớp một phiên bản trước khi kiểm.
 - Kiểm thử `python -m pytest -q tests`: 56 passed, 1 skipped.
 - Verifier: chưa chạy.
-- Bonus: chưa ghi nhận bằng chứng.
+- Bonus: không đăng ký.
+
+## Sử dụng AI
+
+Claude Code được dùng để tổng hợp số liệu từ `results.json` và các tệp CSV, đọc bài tham khảo và soạn nội dung báo cáo.
+Github Copilot dùng để gợi ý code trong `solutions.py`
