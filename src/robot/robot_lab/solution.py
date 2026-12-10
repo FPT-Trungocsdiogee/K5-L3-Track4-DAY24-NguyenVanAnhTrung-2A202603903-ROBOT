@@ -612,58 +612,32 @@ def diagnose(diag, method="cusum", h=4.5, window=20, return_trace=False):
                "gyro_residual": "gyro_drift",
                "time_residual": "lidar_jump"}
     window = max(1, int(window))
-    alarms = []
-    events = []
-    # Bước 4: áp dụng CUSUM hoặc NIS cửa sổ.
+    # Bước 4: mỗi phương pháp tạo một mặt nạ báo động riêng cho từng kênh.
+    channel_alarm = {}
     if method == "cusum":
-        nis_mean = np.full(len(t), np.nan)
-        for i in range(len(t)):
-            lo = max(0, i - window + 1)
-            nis_mean[i] = np.mean(nis[lo:i + 1])
-        nis_indices = np.flatnonzero(nis_mean > h)
-        if len(nis_indices):
-            i = int(nis_indices[0])
-            key = max(channels, key=lambda name: abs(float(standardized[name][i])))
-            alarms.append((float(t[i]), key))
-        channel_alarm = {}
-        if not len(nis_indices):
-            for key in channels:
-                post_base = standardized[key].copy()
-                post_base[base_mask] = 0.0
-                positive = cusum(np.maximum(0.0, post_base), h=h)
-                negative = cusum(np.maximum(0.0, -post_base), h=h)
-                alarm_mask = positive["alarms"] | negative["alarms"]
-                alarm_mask &= np.abs(standardized[key]) >= 3.0
-                channel_alarm[key] = alarm_mask
-                indices = np.flatnonzero(alarm_mask)
-                if len(indices):
-                    onset = float(t[indices[0]])
-                    alarms.append((onset, key))
-        if return_trace:
-            events = []
-            if len(nis_indices):
-                i = int(nis_indices[0])
-                key = max(channels, key=lambda name: abs(float(standardized[name][i])))
-                events.append({"fault": mapping[key], "onset": float(t[i])})
-            else:
-                for key in channels:
-                    mask = channel_alarm[key]
-                    transitions = np.flatnonzero(mask & np.r_[True, ~mask[:-1]])
-                    for index in transitions:
-                        events.append({"fault": mapping[key], "onset": float(t[index])})
+        # Độ bù 1,0 (thay vì 0,5) để nhiễu thuần ít tự cộng dồn thành báo giả.
+        for key in channels:
+            post_base = standardized[key].copy()
+            post_base[base_mask] = 0.0
+            positive = cusum(np.maximum(0.0, post_base), nu=1.0, h=h)
+            negative = cusum(np.maximum(0.0, -post_base), nu=1.0, h=h)
+            alarm_mask = positive["alarms"] | negative["alarms"]
+            alarm_mask &= np.abs(standardized[key]) >= 3.0
+            channel_alarm[key] = alarm_mask
     else:
-        # Bước 5: định vị kênh residual có lệch lớn nhất tại báo động.
-        nis_mean = np.full(len(t), np.nan)
-        for i in range(len(t)):
-            lo = max(0, i - window + 1)
-            nis_mean[i] = np.mean(nis[lo:i + 1])
-        alarm_mask = nis_mean > h
-        for i in np.flatnonzero(alarm_mask):
-            residual_strength = {key: abs(float(standardized[key][i])) for key in channels}
-            key = max(channels, key=lambda name: residual_strength[name])
-            alarms.append((float(t[i]), key))
-            if return_trace:
-                events.append({"fault": mapping[key], "onset": float(t[i])})
+        # NIS cửa sổ báo động, residual lệch lớn nhất định vị cảm biến.
+        nis_mean = np.array([np.mean(nis[max(0, i - window + 1):i + 1]) for i in range(len(t))])
+        strongest = np.argmax([np.abs(standardized[key]) for key in channels], axis=0)
+        for k, key in enumerate(channels):
+            channel_alarm[key] = (nis_mean > h) & (strongest == k)
+
+    # Bước 5: chỉ lấy các lần chuyển từ không báo sang báo.
+    alarms = []
+    for key in channels:
+        mask = channel_alarm[key]
+        for index in np.flatnonzero(mask & np.r_[True, ~mask[:-1]]):
+            alarms.append((float(t[index]), key))
+    events = [{"fault": mapping[key], "onset": onset} for onset, key in alarms]
 
     if not alarms:
         result = {"fault": "none", "onset": None}

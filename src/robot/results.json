@@ -26,6 +26,11 @@
       "text": "Ở horizon 2, FDE thấp nhất thuộc về ctrv cho người đi kiểu cv, 2m cho ctrv, 0.5m cho walk_stop và 0.75m cho random_walk, vì người có thể thay đổi pose. sigma_a được chọn là 1. Luật predictive dừng sót nhiều và dừng thừa ít hơn worst_case. Độ phủ của nhóm cv_wrong thấp hơn 99.87% vì pose thay đổi liên tục",
       "sha": "b10f6f315b23",
       "time": "2026-12-10T12:21:22.267747+07:00"
+    },
+    "C": {
+      "text": "Lỗi gyro_drift được phát hiện sớm nhất vì điểm yếu của IMU là dễ trôi, lỗi wheel_slip được phát hiện muộn nhất vì sai số do lỗi này thường nhỏ nhất. CUSUM có độ trễ thấp hơn với lỗi tăng dần và báo giả cao hơn. Tăng h từ 4 đến 5 làm giảm độ trễ nhưng tăng báo giả. Trên tuning, cấu hình có loss thấp nhất là cusum với h = 5",
+      "sha": "df9add12a01d",
+      "time": "2026-12-10T12:38:03.944640+07:00"
     }
   },
   "A": {
@@ -1855,9 +1860,9 @@
         "dropped": 1
       }
     ],
-    "time": "2026-12-10T12:08:31.862709+07:00",
-    "solution_sha": "db9776beabd1",
-    "attempt": 1,
+    "time": "2026-12-10T12:44:36.713947+07:00",
+    "solution_sha": "c31c5f99dee5",
+    "attempt": 2,
     "prediction_sha": "6bc8045c3dbe"
   },
   "B": {
@@ -11926,9 +11931,349 @@
         "fde": 1.6891896443775156
       }
     ],
-    "time": "2026-12-10T12:22:51.134969+07:00",
-    "solution_sha": "db9776beabd1",
-    "attempt": 1,
+    "time": "2026-12-10T12:46:26.443180+07:00",
+    "solution_sha": "c31c5f99dee5",
+    "attempt": 2,
     "prediction_sha": "b10f6f315b23"
+  },
+  "C": {
+    "chosen": {
+      "method": "window",
+      "h": 4.0
+    },
+    "rows": [
+      {
+        "seed": 9288408076050412846,
+        "split": "tuning",
+        "method": "window",
+        "h": 4.0,
+        "diagnosis": {
+          "fault": "none",
+          "onset": null
+        },
+        "delay": 0.0,
+        "detected": false,
+        "delay_censored": false,
+        "false_alarms_per_min": 0.0,
+        "correct": true,
+        "loss": 0.0
+      },
+      {
+        "seed": 9288408076050412846,
+        "split": "tuning",
+        "method": "window",
+        "h": 5.0,
+        "diagnosis": {
+          "fault": "none",
+          "onset": null
+        },
+        "delay": 0.0,
+        "detected": false,
+        "delay_censored": false,
+        "false_alarms_per_min": 0.0,
+        "correct": true,
+        "loss": 0.0
+      },
+      {
+        "seed": 9288408076050412846,
+        "split": "tuning",
+        "method": "cusum",
+        "h": 4.0,
+        "diagnosis": {
+          "fault": "gyro_drift",
+          "onset": 13.378595629004783
+        },
+        "delay": 0.0,
+        "detected": false,
+        "delay_censored": false,
+        "false_alarms_per_min": 7.0,
+        "correct": false,
+        "loss": 100.0
+      },
+      {
+        "seed": 9288408076050412846,
+        "split": "tuning",
+        "method": "cusum",
+        "h": 5.0,
+        "diagnosis": {
+          "fault": "gyro_drift",
+          "onset": 13.378595629004783
+        },
+        "delay": 0.0,
+        "detected": false,
+        "delay_censored": false,
+        "false_alarms_per_min": 5.0,
+        "correct": false,
+        "loss": 80.0
+      },
+      {
+        "seed": 862457158933001526,
+        "split": "tuning",
+        "method": "window",
+        "h": 4.0,
+        "diagnosis": {
+          "fault": "none",
+          "onset": null
+        },
+        "delay": 35.0,
+        "detected": false,
+        "delay_censored": true,
+        "false_alarms_per_min": 0.0,
+        "correct": false,
+        "loss": 65.0
+      },
+      {
+        "seed": 862457158933001526,
+        "split": "tuning",
+        "method": "window",
+        "h": 5.0,
+        "diagnosis": {
+          "fault": "none",
+          "onset": null
+        },
+        "delay": 35.0,
+        "detected": false,
+        "delay_censored": true,
+        "false_alarms_per_min": 0.0,
+        "correct": false,
+        "loss": 65.0
+      },
+      {
+        "seed": 862457158933001526,
+        "split": "tuning",
+        "method": "cusum",
+        "h": 4.0,
+        "diagnosis": {
+          "fault": "gyro_drift",
+          "onset": 12.514010921117691
+        },
+        "delay": 0.11401092111769273,
+        "detected": true,
+        "delay_censored": false,
+        "false_alarms_per_min": 14.399999999999999,
+        "correct": false,
+        "loss": 90.1140109211177
+      },
+      {
+        "seed": 862457158933001526,
+        "split": "tuning",
+        "method": "cusum",
+        "h": 5.0,
+        "diagnosis": {
+          "fault": "gyro_drift",
+          "onset": 13.714010921117692
+        },
+        "delay": 0.11401092111769273,
+        "detected": true,
+        "delay_censored": false,
+        "false_alarms_per_min": 12.0,
+        "correct": false,
+        "loss": 80.1140109211177
+      },
+      {
+        "seed": 13819054869027339769,
+        "split": "tuning",
+        "method": "window",
+        "h": 4.0,
+        "diagnosis": {
+          "fault": "none",
+          "onset": null
+        },
+        "delay": 35.0,
+        "detected": false,
+        "delay_censored": true,
+        "false_alarms_per_min": 0.0,
+        "correct": false,
+        "loss": 65.0
+      },
+      {
+        "seed": 13819054869027339769,
+        "split": "tuning",
+        "method": "window",
+        "h": 5.0,
+        "diagnosis": {
+          "fault": "none",
+          "onset": null
+        },
+        "delay": 35.0,
+        "detected": false,
+        "delay_censored": true,
+        "false_alarms_per_min": 0.0,
+        "correct": false,
+        "loss": 65.0
+      },
+      {
+        "seed": 13819054869027339769,
+        "split": "tuning",
+        "method": "cusum",
+        "h": 4.0,
+        "diagnosis": {
+          "fault": "gyro_drift",
+          "onset": 13.696435943897272
+        },
+        "delay": 2.6964359438972743,
+        "detected": true,
+        "delay_censored": false,
+        "false_alarms_per_min": 7.199999999999999,
+        "correct": false,
+        "loss": 62.69643594389727
+      },
+      {
+        "seed": 13819054869027339769,
+        "split": "tuning",
+        "method": "cusum",
+        "h": 5.0,
+        "diagnosis": {
+          "fault": "gyro_drift",
+          "onset": 13.696435943897272
+        },
+        "delay": 2.6964359438972743,
+        "detected": true,
+        "delay_censored": false,
+        "false_alarms_per_min": 4.8,
+        "correct": false,
+        "loss": 52.69643594389727
+      },
+      {
+        "seed": 16639986473256710182,
+        "split": "tuning",
+        "method": "window",
+        "h": 4.0,
+        "diagnosis": {
+          "fault": "gyro_drift",
+          "onset": 29.54563988846265
+        },
+        "delay": 35.0,
+        "detected": false,
+        "delay_censored": true,
+        "false_alarms_per_min": 0.0,
+        "correct": false,
+        "loss": 65.0
+      },
+      {
+        "seed": 16639986473256710182,
+        "split": "tuning",
+        "method": "window",
+        "h": 5.0,
+        "diagnosis": {
+          "fault": "none",
+          "onset": null
+        },
+        "delay": 35.0,
+        "detected": false,
+        "delay_censored": true,
+        "false_alarms_per_min": 0.0,
+        "correct": false,
+        "loss": 65.0
+      },
+      {
+        "seed": 16639986473256710182,
+        "split": "tuning",
+        "method": "cusum",
+        "h": 4.0,
+        "diagnosis": {
+          "fault": "gyro_drift",
+          "onset": 14.395639888462645
+        },
+        "delay": 0.14563988846264664,
+        "detected": true,
+        "delay_censored": false,
+        "false_alarms_per_min": 19.2,
+        "correct": false,
+        "loss": 110.14563988846265
+      },
+      {
+        "seed": 16639986473256710182,
+        "split": "tuning",
+        "method": "cusum",
+        "h": 5.0,
+        "diagnosis": {
+          "fault": "gyro_drift",
+          "onset": 14.395639888462645
+        },
+        "delay": 0.14563988846264664,
+        "detected": true,
+        "delay_censored": false,
+        "false_alarms_per_min": 14.399999999999999,
+        "correct": false,
+        "loss": 90.14563988846265
+      },
+      {
+        "seed": 15221784182121246935,
+        "split": "eval",
+        "method": "window",
+        "h": 4.0,
+        "diagnosis": {
+          "fault": "wheel_slip",
+          "onset": 44.12167698439709
+        }
+      },
+      {
+        "seed": 8311811363147122791,
+        "split": "eval",
+        "method": "window",
+        "h": 4.0,
+        "diagnosis": {
+          "fault": "wheel_slip",
+          "onset": 42.72810062398846
+        }
+      },
+      {
+        "seed": 16211232301647184551,
+        "split": "eval",
+        "method": "window",
+        "h": 4.0,
+        "diagnosis": {
+          "fault": "none",
+          "onset": null
+        }
+      },
+      {
+        "seed": 4099939764483659370,
+        "split": "eval",
+        "method": "window",
+        "h": 4.0,
+        "diagnosis": {
+          "fault": "none",
+          "onset": null
+        }
+      }
+    ],
+    "time": "2026-12-10T12:46:37.225398+07:00",
+    "solution_sha": "c31c5f99dee5",
+    "attempt": 2,
+    "prediction_sha": "df9add12a01d"
+  },
+  "diagnose": {
+    "time": "2026-12-10T12:46:43.840144+07:00",
+    "solution_sha": "c31c5f99dee5",
+    "attempt": 1,
+    "prediction_sha": "df9add12a01d",
+    "chosen": {
+      "method": "window",
+      "h": 4.0
+    },
+    "rows": [
+      {
+        "seed": 15221784182121246935,
+        "fault": "wheel_slip",
+        "onset": 44.12167698439709
+      },
+      {
+        "seed": 8311811363147122791,
+        "fault": "wheel_slip",
+        "onset": 42.72810062398846
+      },
+      {
+        "seed": 16211232301647184551,
+        "fault": "none",
+        "onset": null
+      },
+      {
+        "seed": 4099939764483659370,
+        "fault": "none",
+        "onset": null
+      }
+    ]
   }
 }
