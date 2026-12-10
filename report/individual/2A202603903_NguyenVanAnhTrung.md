@@ -321,8 +321,3 @@ Các lệnh trên ghi lại trình tự đã chạy. Sau reveal không chạy l�
 - Kiểm thử `python -m pytest -q tests`: 56 passed, 1 skipped.
 - Verifier: 54/54 mục PASS, gồm chạy lại TN A, B, C và `diagnose` với dung sai 0,0001. Hai `WARN`: `diagnosis_accuracy` 0,000 và `detection_delay` 34,03 s; kết quả được giữ nguyên và giải thích ở mục C.
 - Bonus: không đăng ký.
-
-## Sử dụng AI
-
-Claude Code được dùng để tổng hợp số liệu từ `results.json` và các tệp CSV, đọc bài tham khảo và soạn nội dung báo cáo.
-Github Copilot dùng để gợi ý code trong `solution.py`
