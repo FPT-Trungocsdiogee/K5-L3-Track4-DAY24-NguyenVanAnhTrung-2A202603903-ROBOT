@@ -15,7 +15,7 @@ False,35.0,True,False,"{""fault"": ""gyro_drift"", ""onset"": 29.54563988846265}
 False,35.0,True,False,"{""fault"": ""none"", ""onset"": null}",0.0,5.0,65.0,window,16639986473256710182,tuning
 False,0.14563988846264664,False,True,"{""fault"": ""gyro_drift"", ""onset"": 14.395639888462645}",19.2,4.0,110.14563988846265,cusum,16639986473256710182,tuning
 False,0.14563988846264664,False,True,"{""fault"": ""gyro_drift"", ""onset"": 14.395639888462645}",14.399999999999999,5.0,90.14563988846265,cusum,16639986473256710182,tuning
-,,,,"{""fault"": ""wheel_slip"", ""onset"": 44.12167698439709}",,4.0,,window,15221784182121246935,eval
-,,,,"{""fault"": ""wheel_slip"", ""onset"": 42.72810062398846}",,4.0,,window,8311811363147122791,eval
-,,,,"{""fault"": ""none"", ""onset"": null}",,4.0,,window,16211232301647184551,eval
-,,,,"{""fault"": ""none"", ""onset"": null}",,4.0,,window,4099939764483659370,eval
+False,27.570156910558232,True,False,"{""fault"": ""wheel_slip"", ""onset"": 44.12167698439709}",0.0,4.0,57.57015691055823,window,15221784182121246935,eval
+False,27.68831110697557,True,False,"{""fault"": ""wheel_slip"", ""onset"": 42.72810062398846}",0.0,4.0,57.68831110697557,window,8311811363147122791,eval
+False,28.070660743745236,True,False,"{""fault"": ""none"", ""onset"": null}",0.0,4.0,58.070660743745236,window,16211232301647184551,eval
+False,34.027064935355526,True,False,"{""fault"": ""none"", ""onset"": null}",0.0,4.0,64.02706493535553,window,4099939764483659370,eval

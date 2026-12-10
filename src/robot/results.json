@@ -12206,7 +12206,13 @@
         "diagnosis": {
           "fault": "wheel_slip",
           "onset": 44.12167698439709
-        }
+        },
+        "delay": 27.570156910558232,
+        "detected": false,
+        "delay_censored": true,
+        "false_alarms_per_min": 0.0,
+        "correct": false,
+        "loss": 57.57015691055823
       },
       {
         "seed": 8311811363147122791,
@@ -12216,7 +12222,13 @@
         "diagnosis": {
           "fault": "wheel_slip",
           "onset": 42.72810062398846
-        }
+        },
+        "delay": 27.68831110697557,
+        "detected": false,
+        "delay_censored": true,
+        "false_alarms_per_min": 0.0,
+        "correct": false,
+        "loss": 57.68831110697557
       },
       {
         "seed": 16211232301647184551,
@@ -12226,7 +12238,13 @@
         "diagnosis": {
           "fault": "none",
           "onset": null
-        }
+        },
+        "delay": 28.070660743745236,
+        "detected": false,
+        "delay_censored": true,
+        "false_alarms_per_min": 0.0,
+        "correct": false,
+        "loss": 58.070660743745236
       },
       {
         "seed": 4099939764483659370,
@@ -12236,7 +12254,13 @@
         "diagnosis": {
           "fault": "none",
           "onset": null
-        }
+        },
+        "delay": 34.027064935355526,
+        "detected": false,
+        "delay_censored": true,
+        "false_alarms_per_min": 0.0,
+        "correct": false,
+        "loss": 64.02706493535553
       }
     ],
     "time": "2026-12-10T12:46:37.225398+07:00",
@@ -12273,6 +12297,47 @@
         "seed": 4099939764483659370,
         "fault": "none",
         "onset": null
+      }
+    ]
+  },
+  "reveal": {
+    "time": "2026-12-10T12:49:58.362196+07:00",
+    "solution_sha": "c31c5f99dee5",
+    "attempt": 1,
+    "diagnosis_time": "2026-12-10T12:46:43.840144+07:00",
+    "rows": [
+      {
+        "seed": 15221784182121246935,
+        "fault": {
+          "type": "lidar_jump",
+          "onset": 32.42984308944177,
+          "jump": 0.15
+        }
+      },
+      {
+        "seed": 8311811363147122791,
+        "fault": {
+          "type": "lidar_jump",
+          "onset": 32.31168889302443,
+          "jump": 0.15
+        }
+      },
+      {
+        "seed": 16211232301647184551,
+        "fault": {
+          "type": "wheel_slip",
+          "onset": 31.929339256254764,
+          "scale": 1.088546994426845
+        }
+      },
+      {
+        "seed": 4099939764483659370,
+        "fault": {
+          "type": "gyro_drift",
+          "onset": 25.97293506464447,
+          "max_bias": 0.03,
+          "ramp_duration": 20.0
+        }
       }
     ]
   }

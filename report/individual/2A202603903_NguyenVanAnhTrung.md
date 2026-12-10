@@ -3,11 +3,9 @@
 - Họ tên: Nguyễn Văn Anh Trung
 - MSSV: 2A202603903
 - Phiên bản Python: 3.15.2
-- Commit chạy TN A: `3eb4646`, kèm thay đổi `solution.py` chưa commit (`solution_sha = db9776beabd1`)
-- Commit chạy TN B: `a40292a` (`solution_sha = db9776beabd1`)
-- Commit chạy TN C: `33a9e2d`, kèm thay đổi `solution.py` chưa commit (`solution_sha = c31c5f99dee5`)
-- Commit trước reveal: chưa có (chưa chạy `diagnose`)
-- Tổng hợp verifier: chưa chạy `verify.py` (cần hoàn tất đến bước reveal)
+- Commit khi chạy lại A, B, C và `diagnose`: `33a9e2d`, `solution_sha = c31c5f99dee5` (lời giải được commit ngay sau đó trong `2f425e2`)
+- Commit chẩn đoán trước reveal: `2f425e2`. Lúc reveal, `HEAD` là `82e505a`, đã chứa chẩn đoán này
+- Tổng hợp verifier (`verify.py --rerun`): **54/54 PASS**, 2 `WARN` về hiệu năng chẩn đoán (`diagnosis_accuracy`, `detection_delay`)
 - Dữ liệu: [results.json](../../src/robot/results.json), [A.csv](../../src/robot/results/A.csv), [B.csv](../../src/robot/results/B.csv), [C.csv](../../src/robot/results/C.csv), [runs.csv](../../src/robot/results/runs.csv)
 
 ## A · Offset thời gian
@@ -259,16 +257,34 @@ Cấu hình chốt: **`window`, `h = 4`**. Hai mức `h` của `window` bằng n
 | Tăng `h` từ 4 lên 5 giảm trễ, tăng báo giả | Trễ không đổi; CUSUM báo giả giảm 17,45 → 16,25 | Sai. Tăng ngưỡng làm khó báo hơn |
 | loss thấp nhất là `cusum`, h = 5 | `window`, h = 4 (48,75 so với 123,24) | Sai |
 
-### Chẩn đoán eval trước reveal (`window`, h = 4)
+### Chẩn đoán eval và đối chiếu sau reveal (`window`, h = 4)
 
-| Seed eval | Chẩn đoán | Thời điểm báo (s) | Lỗi thật | Đúng / trễ |
-|---|---|---:|---|---|
-| `15221784182121246935` | wheel_slip | 44,12 | chờ reveal | chờ reveal |
-| `8311811363147122791` | wheel_slip | 42,73 | chờ reveal | chờ reveal |
-| `16211232301647184551` | none | – | chờ reveal | chờ reveal |
-| `4099939764483659370` | none | – | chờ reveal | chờ reveal |
+Thời điểm ngày 10/12/2026 (UTC+7): `diagnose` lúc 12:46:43, commit `2f425e2` lúc 12:48:21, `reveal` lúc 12:49:58. Chẩn đoán không thay đổi sau reveal.
 
-Commit chẩn đoán trước reveal: chưa có.
+| Seed eval | Chẩn đoán | Báo lúc (s) | Lỗi thật | Bắt đầu (s) | Đúng loại | `delay` (s) | loss |
+|---|---|---:|---|---:|---|---:|---:|
+| `15221784182121246935` | wheel_slip | 44,12 | lidar_jump (+150 ms) | 32,43 | Sai | 27,57 (censored) | 57,57 |
+| `8311811363147122791` | wheel_slip | 42,73 | lidar_jump (+150 ms) | 32,31 | Sai | 27,69 (censored) | 57,69 |
+| `16211232301647184551` | none | – | wheel_slip (hệ số 1,089) | 31,93 | Sai | 28,07 (censored) | 58,07 |
+| `4099939764483659370` | none | – | gyro_drift (tối đa 0,03 rad/s, tăng trong 20 s) | 25,97 | Sai | 34,03 (censored) | 64,03 |
+
+| Metric eval | Kết quả | Ngưỡng verifier | Trạng thái |
+|---|---:|---|---|
+| Chẩn đoán đúng | 0/4 | ≥ 0,400 | `WARN` |
+| Trễ phát hiện lớn nhất (s) | 34,03 | ≤ 19,477 | `WARN` |
+| Báo giả (lần/phút) | 0,00 | ≤ 4,006 | PASS |
+
+### Nhận xét sau reveal
+
+- **Bộ phát hiện thất bại trên eval:** 0/4 đúng, cả 4 lượt `delay_censored`. Giá trị `delay` ở đây là thời gian từ lúc lỗi bắt đầu đến hết lượt 60 s, không phải độ trễ phát hiện thật.
+- **Hai lượt `lidar_jump` có báo động nhưng sai loại.** Báo động đến sau khi lỗi bắt đầu 11,69 s và 10,42 s, nhưng bị gán thành `wheel_slip`.
+- **Nguyên nhân phân loại sai `lidar_jump`:** residual thời gian chỉ khác 0 tại đúng một mẫu (scan có bước nhảy). `window` chỉ gán `lidar_jump` khi NIS trung bình đã vượt ngưỡng ngay tại mẫu đó, trong khi trung bình 20 mẫu cần thời gian mới tăng. Đến lúc NIS vượt ngưỡng, kênh lệch lớn nhất là kênh khác.
+- **`wheel_slip` và `gyro_drift` không được báo.** Khả năng sai lệch ở mức này (hệ số 1,089 và trôi tăng dần) được beacon hiệu chỉnh, nên NIS trung bình không vượt 4.
+- **Báo giả bằng 0 không phải điểm mạnh** khi đi kèm 0/4 chẩn đoán đúng.
+- **Tuning đã cảnh báo trước:** `window` bỏ sót cả 3 lượt có lỗi, và eval cho kết quả cùng chiều. Cấu hình được giữ nguyên, không chỉnh theo nhãn eval.
+- **Hướng sửa, chưa kiểm chứng:** xử lý residual thời gian thành một phép thử riêng không phụ thuộc NIS, và hạ ngưỡng NIS cửa sổ dựa trên tuning. Mọi thay đổi như vậy cần đánh giá trên seed mới vì nhãn eval hiện đã mở.
+
+Về dự đoán C: eval không phát hiện đúng lỗi nào, nên không xếp hạng được dạng lỗi nào sớm hay muộn. CUSUM không chạy trên eval, nên các so sánh CUSUM chỉ dựa trên tuning.
 
 ## Giới hạn và tái lập
 
@@ -282,7 +298,7 @@ Commit chẩn đoán trước reveal: chưa có.
 - TN B chỉ chấm dự đoán trên track ghép được trong 0,5 m, lấy mẫu mỗi 5 scan, nên bỏ qua các trường hợp khó nhất. Tập mẫu cũng đổi theo `sigma_a`, ảnh hưởng đến tiêu chí chọn theo FDE.
 - Số mẫu nguy hiểm trên eval chỉ là 58 và các mẫu liên tiếp tương quan với nhau, nên chênh lệch vài lần dừng sót chưa đủ để kết luận.
 - Hai luật dừng là bản rút gọn để học, không phải chứng nhận an toàn.
-- TN C chỉ có một lượt tuning cho mỗi dạng lỗi và hai mức `h`. Bộ phát hiện hiện tại chưa dùng được: `window` bỏ sót, `cusum` báo giả liên tục.
+- TN C chỉ có một lượt tuning cho mỗi dạng lỗi và hai mức `h`. Bộ phát hiện hiện tại chưa dùng được: `window` bỏ sót hoặc gán sai loại (0/4 trên eval), `cusum` báo giả liên tục trên tuning.
 - Lỗi mô phỏng được nén thời gian (một lượt khoảng 60 s), nên độ trễ không suy ra được cho hệ thật.
 
 ### Tái lập
@@ -297,14 +313,16 @@ python run_all.py reveal --mssv 2A202603903
 python verify.py --mssv 2A202603903 --rerun
 ```
 
+Các lệnh trên ghi lại trình tự đã chạy. Sau reveal không chạy lại `all` hoặc `diagnose`; để kiểm tra chỉ cần `verify.py --rerun`.
+
 - Dự đoán A, B, C không ghi lại được sau khi đã có kết quả.
-- Nhật ký: `predict` và lần chạy của A, B, C đều ok (lần 1).
-- TN A, B được chạy với `solution_sha = db9776beabd1`, TN C với `c31c5f99dee5`, nên cần `run_all.py all` để cả ba khớp một phiên bản trước khi kiểm.
+- Nhật ký: `predict A`, `B`, `C` ok; A, B, C chạy hai lần (lần 2 qua `all`); `diagnose` và `reveal` ok, mỗi lệnh một lần.
+- Lần 1 của TN A, B dùng `solution_sha = db9776beabd1`. Lần 2 chạy cả ba với cùng `c31c5f99dee5`, và các số liệu trong báo cáo khớp lần 2.
 - Kiểm thử `python -m pytest -q tests`: 56 passed, 1 skipped.
-- Verifier: chưa chạy.
+- Verifier: 54/54 mục PASS, gồm chạy lại TN A, B, C và `diagnose` với dung sai 0,0001. Hai `WARN`: `diagnosis_accuracy` 0,000 và `detection_delay` 34,03 s; kết quả được giữ nguyên và giải thích ở mục C.
 - Bonus: không đăng ký.
 
 ## Sử dụng AI
 
 Claude Code được dùng để tổng hợp số liệu từ `results.json` và các tệp CSV, đọc bài tham khảo và soạn nội dung báo cáo.
-Github Copilot dùng để gợi ý code trong `solutions.py`
+Github Copilot dùng để gợi ý code trong `solution.py`
