@@ -574,8 +574,11 @@ def diagnose(diag, method="cusum", h=4.5, window=20, return_trace=False):
     """
     # BEGIN TODO 7
     # Bước 1: kiểm tra phương pháp và kích thước toàn bộ tín hiệu.
+    # Runner thí nghiệm C gọi NIS cửa sổ bằng tên "window".
+    if method == "window":
+        method = "nis"
     if method not in ("cusum", "nis"):
-        raise ValueError("phương pháp chẩn đoán phải là cusum hoặc nis")
+        raise ValueError("phương pháp chẩn đoán phải là cusum, nis hoặc window")
     t = np.asarray(diag["t"], float)
     if t.ndim != 1 or len(t) == 0 or not np.all(np.isfinite(t)):
         raise ValueError("thời gian chẩn đoán không hợp lệ")
