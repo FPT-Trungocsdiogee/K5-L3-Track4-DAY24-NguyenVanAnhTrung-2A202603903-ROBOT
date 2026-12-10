@@ -73,6 +73,8 @@ def beacon_update(x, P, z, beacon, R):
     z = np.asarray(z, float)
     beacon = np.asarray(beacon, float)
     R = np.asarray(R, float)
+
+    # Kiểm tra kích thước và tính hữu hạn của các đầu vào.
     if x.shape != (3,) or P.shape != (3, 3) or z.shape != (2,) or beacon.shape != (2,) or R.shape != (2, 2):
         raise ValueError("kích thước pose, đo beacon hoặc hiệp phương sai không hợp lệ")
     if not all(np.all(np.isfinite(v)) for v in (x, P, z, beacon, R)):
@@ -88,19 +90,23 @@ def beacon_update(x, P, z, beacon, R):
         return x.copy(), P.copy(), nu, S
     zhat = np.array([r, wrap(np.arctan2(dy, dx) - x[2])])
     nu = np.array([z[0] - zhat[0], float(wrap(z[1] - zhat[1]))])
+
     # Bước 3: xây ma trận quan sát và hiệp phương sai innovation.
     H = np.array([[-dx / r, -dy / r, 0.0],
                   [dy / q, -dx / q, -1.0]])
     S = H @ P @ H.T + R
     S = (S + S.T) / 2.0
+
     # Bước 4: tính gain Kalman và cập nhật pose.
     K = np.linalg.solve(S, H @ P).T
     xm = x + K @ nu
     xm[2] = float(wrap(xm[2]))
+
     # Bước 5: cập nhật hiệp phương sai bằng công thức Joseph.
     I_KH = np.eye(3) - K @ H
     Pm = I_KH @ P @ I_KH.T + K @ R @ K.T
     Pm = (Pm + Pm.T) / 2.0
+
     return xm, Pm, nu, S
     # END TODO 2
 
@@ -108,13 +114,17 @@ def beacon_update(x, P, z, beacon, R):
 def nis_statistic(nu, S):
     """Tính νᵀS⁻¹ν; bearing của innovation đã được wrap ở bước cập nhật."""
     # BEGIN TODO 2
+
     # Bước 1: chuyển đổi innovation và covariance sang mảng NumPy.
     nu = np.asarray(nu, float)
     S = np.asarray(S, float)
+
+    # Kiểm tra kích thước và tính hữu hạn của innovation và covariance.
     if nu.ndim != 1 or S.shape != (len(nu), len(nu)):
         raise ValueError("innovation và hiệp phương sai không khớp")
     if not np.all(np.isfinite(nu)) or not np.all(np.isfinite(S)):
         raise ValueError("NIS cần dữ liệu hữu hạn")
+    
     # Bước 2: tính khoảng cách Mahalanobis dùng toàn bộ covariance.
     return float(nu @ np.linalg.solve(S, nu))
     # END TODO 2
@@ -126,9 +136,12 @@ def nees_statistic(error, P):
     # Bước 1: wrap sai số hướng vào chu kỳ góc chuẩn.
     error = np.asarray(error, float).copy()
     P = np.asarray(P, float)
+
+    # Kiểm tra kích thước và tính hữu hạn của sai số và hiệp phương sai.
     if error.shape != (3,) or P.shape != (3, 3):
         raise ValueError("sai số và hiệp phương sai NEES phải có dạng (3,) và (3, 3)")
     error[2] = float(wrap(error[2]))
+    
     # Bước 2: tính NEES bằng Mahalanobis ba chiều.
     return float(error @ np.linalg.solve(P, error))
     # END TODO 2
@@ -151,10 +164,11 @@ def fuse_gyro(odom, gyro, use_gyro=True):
         raise ValueError("mẫu gyro không hợp lệ")
     if not np.all(np.isfinite(gyro_t)) or not np.all(np.isfinite(gyro_rate)) or not np.isfinite(variance) or variance < 0:
         raise ValueError("dữ liệu gyro phải hữu hạn")
+    
     # Bước 2: xử lý từng khoảng odometry.
     for old in odom:
-        new = dict(old)
-        new["cov"] = np.array(old["cov"], float).copy()
+        new = dict(old) #Sao chép dữ liệu odometry cũ sang mới
+        new["cov"] = np.array(old["cov"], float).copy() 
         if not use_gyro:
             out.append(new)
             continue
